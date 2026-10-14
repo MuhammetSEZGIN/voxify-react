@@ -89,6 +89,8 @@ function VoiceRoomBridge({
 
   const processorRef = useRef(null);
   const setupTokenRef = useRef(null);
+  const noiseSuppressionRef = useRef(noiseSuppressionEnabled);
+  noiseSuppressionRef.current = noiseSuppressionEnabled;
 
   const {
     isScreenSharing,
@@ -109,7 +111,12 @@ function VoiceRoomBridge({
     if (isMicrophoneEnabled === shouldEnable) return undefined;
 
     let cancelled = false;
-    localParticipant.setMicrophoneEnabled(shouldEnable).catch((error) => {
+    // İlk yakalamada tarayıcı gürültü bastırmasını RNNoise durumuna göre ayarla;
+    // böylece ilk açılışta ek bir track restart'ına gerek kalmaz.
+    const captureOptions = shouldEnable
+      ? { noiseSuppression: !noiseSuppressionRef.current, autoGainControl: true }
+      : undefined;
+    localParticipant.setMicrophoneEnabled(shouldEnable, captureOptions).catch((error) => {
       if (!cancelled && shouldEnable) onMicrophoneUnavailable?.(error);
     });
 
@@ -150,7 +157,16 @@ function VoiceRoomBridge({
     const currentType = processorRef.current?.name ?? null;
     const desiredType = noiseSuppressionEnabled ? 'rnnoise' : null;
 
-    if (currentType === desiredType) {
+    // RNNoise açıkken tarayıcının kendi gürültü bastırması kapalı olmalı:
+    // iki katmanlı bastırma kısık konuşmayı gürültü sanıp daha da kısıyor.
+    // RNNoise kapalıyken tarayıcı bastırması devreye girer.
+    const wantBrowserNs = !noiseSuppressionEnabled;
+    const sourceSettings = audioTrack.getSourceTrackSettings?.() ?? {};
+    const browserNsMismatch =
+      typeof sourceSettings.noiseSuppression === 'boolean' &&
+      sourceSettings.noiseSuppression !== wantBrowserNs;
+
+    if (currentType === desiredType && !browserNsMismatch) {
       // Processor tipi değişmedi, sadece gain güncelle
       processorRef.current?.setGain(inputVolume / 50);
       return;
@@ -163,18 +179,33 @@ function VoiceRoomBridge({
     const setup = async () => {
       try {
         if (processorRef.current) {
-          await audioTrack.stopProcessor().catch(() => {});
+          await audioTrack.stopProcessor().catch(() => { });
           processorRef.current = null;
         }
 
-        if (!noiseSuppressionEnabled) return; // processor yok, ham WebRTC track devrede
+        if (browserNsMismatch) {
+          try {
+            // Mute durumu LiveKit tarafından korunur (enabled = !isMuted).
+            await audioTrack.restartTrack({
+              deviceId: sourceSettings.deviceId || undefined,
+              echoCancellation: true,
+              noiseSuppression: wantBrowserNs,
+              autoGainControl: true,
+            });
+          } catch (err) {
+            console.warn('Mikrofon yeni ses ayarlarıyla yeniden başlatılamadı:', err);
+          }
+          if (setupTokenRef.current !== token) return;
+        }
+
+        if (!noiseSuppressionEnabled) return; // processor yok, tarayıcı gürültü bastırması devrede
 
         const processor = new RnnoiseAudioProcessor(inputVolume / 50);
         await audioTrack.setProcessor(processor);
 
         // Race condition: setup sırasında toggle tekrar değiştiyse iptal et
         if (setupTokenRef.current !== token) {
-          await audioTrack.stopProcessor().catch(() => {});
+          await audioTrack.stopProcessor().catch(() => { });
           return;
         }
         processorRef.current = processor;
@@ -191,7 +222,7 @@ function VoiceRoomBridge({
   useEffect(() => {
     return () => {
       const trackPub = localParticipant?.getTrackPublication(Track.Source.Microphone);
-      trackPub?.track?.stopProcessor().catch(() => {});
+      trackPub?.track?.stopProcessor().catch(() => { });
       processorRef.current = null;
     };
   }, [localParticipant]);
@@ -323,8 +354,10 @@ const VoiceChannel = ({
         audioCaptureDefaults: {
           deviceId: inputDevice || undefined,
           echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: false,
+          // RNNoise açıksa tarayıcı bastırması kapalı (çift bastırmayı önler)
+          noiseSuppression: !noiseSuppressionEnabled,
+          // Kısık mikrofonların konuşma seviyesine çekilmesi için gerekli
+          autoGainControl: true,
           suppressLocalAudioPlayback: true
         },
         publishDefaults: {
