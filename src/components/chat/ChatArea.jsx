@@ -152,8 +152,8 @@ function ChatArea({
     setGifLoading(true);
     try {
       const base = query
-        ? `https://tenor.googleapis.com/v2/search?q=${encodeURIComponent(query)}&limit=24`
-        : `https://tenor.googleapis.com/v2/featured?limit=24`;
+        ? `https://api.giphy.com/v2/search?q=${encodeURIComponent(query)}&limit=24`
+        : `https://api.giphy.com/v2/featured?limit=24`;
       const url = `${base}&key=${TENOR_API_KEY}&client_key=${TENOR_CLIENT_KEY}&media_filter=gif`;
       const res = await fetch(url);
       const json = await res.json();
