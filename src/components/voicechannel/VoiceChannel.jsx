@@ -26,46 +26,134 @@ async function getRnnoiseWasm() {
   return _cachedWasmBinary;
 }
 
-class RnnoiseAudioProcessor {
-  name = 'rnnoise';
+class MicrophoneAudioProcessor {
+  name = 'microphone-audio';
   processedTrack = undefined;
-  #gainNode = null;
-  #gainValue;
-
-  constructor(gainValue = 1) {
-    this.#gainValue = gainValue;
-  }
+  #audioContext;
+  #graph;
+  #gainValue = 1;
+  #isolationEnabled = false;
+  #isolationUpdate = Promise.resolve();
 
   async init({ track, audioContext }) {
-    const wasmBinary = await getRnnoiseWasm();
-    const { RnnoiseWorkletNode } = await import('@sapphi-red/web-noise-suppressor');
-    await audioContext.audioWorklet.addModule(rnnoiseWorkletPath);
-
+    this.#audioContext = audioContext;
     const source = audioContext.createMediaStreamSource(new MediaStream([track]));
-    const rnnoiseNode = new RnnoiseWorkletNode(audioContext, { wasmBinary, maxChannels: 1 });
-    this.#gainNode = audioContext.createGain();
-    this.#gainNode.gain.value = this.#gainValue;
+    const gain = audioContext.createGain();
+    gain.gain.value = this.#gainValue;
     const destination = audioContext.createMediaStreamDestination();
 
-    source.connect(rnnoiseNode);
-    rnnoiseNode.connect(this.#gainNode);
-    this.#gainNode.connect(destination);
-
+    source.connect(gain);
+    gain.connect(destination);
+    this.#graph = { track, source, gain, output: gain, filter: null, filterUnavailable: false };
     this.processedTrack = destination.stream.getAudioTracks()[0];
+    this.#syncIsolation();
   }
 
   async restart(options) {
-    this.#gainNode = null;
-    await this.init(options);
+    this.destroy();
+    // LiveKit mikrofonu değiştirirken restart'a AudioContext göndermeyebilir.
+    await this.init({ ...options, audioContext: options.audioContext ?? this.#audioContext });
   }
 
-  async destroy() {
-    this.#gainNode = null;
+  destroy() {
+    const graph = this.#graph;
+    this.#graph = undefined;
+    if (!graph) return;
+
+    graph.source.disconnect();
+    graph.filter?.disconnect();
+    graph.filter?.destroy();
+    graph.gain.disconnect();
+    this.processedTrack?.stop();
+    this.processedTrack = undefined;
   }
 
   setGain(value) {
     this.#gainValue = value;
-    if (this.#gainNode) this.#gainNode.gain.value = value;
+    if (this.#graph) this.#graph.gain.gain.value = value;
+  }
+
+  setIsolationEnabled(enabled) {
+    if (this.#isolationEnabled === enabled) return;
+    this.#isolationEnabled = enabled;
+    this.#syncIsolation();
+  }
+
+  #setPath(graph, output) {
+    if (graph.output === output) return;
+    graph.source.disconnect();
+    if (graph.output !== graph.gain) graph.output.disconnect();
+    if (output !== graph.gain) output.connect(graph.gain);
+    graph.source.connect(output);
+    graph.output = output;
+  }
+
+  async #loadFilter(graph) {
+    const audioContext = this.#audioContext;
+    // RNNoise 48 kHz bekler. Diğer hızlarda tarayıcı bastırması kullanılır.
+    if (audioContext.sampleRate !== 48_000 || !audioContext.audioWorklet) {
+      graph.filterUnavailable = true;
+      return;
+    }
+
+    try {
+      const wasmBinary = await getRnnoiseWasm();
+      const { RnnoiseWorkletNode } = await import('@sapphi-red/web-noise-suppressor');
+      await audioContext.audioWorklet.addModule(rnnoiseWorkletPath);
+      if (this.#graph !== graph) return;
+
+      const filter = new RnnoiseWorkletNode(audioContext, { wasmBinary, maxChannels: 1 });
+      graph.filter = filter;
+      filter.addEventListener('processorerror', () => {
+        if (this.#graph !== graph) return;
+        this.#setPath(graph, graph.gain);
+        filter.destroy();
+        graph.filter = null;
+        graph.filterUnavailable = true;
+        this.#syncIsolation();
+      }, { once: true });
+    } catch (err) {
+      graph.filterUnavailable = true;
+      console.warn('RNNoise başlatılamadı, tarayıcı gürültü bastırması kullanılacak:', err);
+    }
+  }
+
+  #syncIsolation() {
+    const graph = this.#graph;
+    if (!graph) return;
+
+    this.#isolationUpdate = this.#isolationUpdate.then(async () => {
+      if (this.#graph !== graph) return;
+      if (this.#isolationEnabled && !graph.filter && !graph.filterUnavailable) {
+        await this.#loadFilter(graph);
+      }
+      if (this.#graph !== graph) return;
+
+      const filter = this.#isolationEnabled ? graph.filter : null;
+      if (!filter) this.#setPath(graph, graph.gain);
+
+      const { track } = graph;
+      const noiseSuppression = !filter;
+      if (track.getSettings().noiseSuppression !== noiseSuppression) {
+        try {
+          await track.applyConstraints({ ...track.getConstraints(), noiseSuppression });
+        } catch (err) {
+          console.warn('Mikrofon gürültü bastırma ayarı uygulanamadı:', err);
+        }
+      }
+
+      if (
+        this.#graph === graph &&
+        this.#isolationEnabled &&
+        filter &&
+        graph.filter === filter &&
+        track.getSettings().noiseSuppression !== true
+      ) {
+        this.#setPath(graph, filter);
+      }
+    }).catch((err) => {
+      console.warn('Mikrofon izolasyonu güncellenemedi:', err);
+    });
   }
 }
 
@@ -82,13 +170,13 @@ function VoiceRoomBridge({
   isMicMuted,
   noiseSuppressionEnabled,
 }) {
-  const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+  const { localParticipant, isMicrophoneEnabled, microphoneTrack } = useLocalParticipant();
   const participants = useParticipants();
   const room = useRoomContext();
   const connectionState = useConnectionState(room);
 
   const processorRef = useRef(null);
-  const setupTokenRef = useRef(null);
+  const audioTrack = microphoneTrack?.track;
 
   const {
     isScreenSharing,
@@ -140,61 +228,27 @@ function VoiceRoomBridge({
     });
   }, [outputDevice, room]);
 
-  // 3. GİRİŞ SESİ + RNNoise PROCESSOR KONTROLÜ
+  // İşlemci mikrofon kanalına bağlıdır. Ayar değişiklikleri kanalı yeniden başlatmaz.
   useEffect(() => {
-    if (!localParticipant) return;
-    const trackPub = localParticipant.getTrackPublication(Track.Source.Microphone);
-    const audioTrack = trackPub?.track;
     if (!audioTrack) return;
 
-    const currentType = processorRef.current?.name ?? null;
-    const desiredType = noiseSuppressionEnabled ? 'rnnoise' : null;
-
-    if (currentType === desiredType) {
-      // Processor tipi değişmedi, sadece gain güncelle
-      processorRef.current?.setGain(inputVolume / 50);
-      return;
-    }
-
-    // Processor tipi değişti: eski durdur, yeni kur
-    const token = Symbol();
-    setupTokenRef.current = token;
-
-    const setup = async () => {
-      try {
-        if (processorRef.current) {
-          await audioTrack.stopProcessor().catch(() => {});
-          processorRef.current = null;
-        }
-
-        if (!noiseSuppressionEnabled) return; // processor yok, ham WebRTC track devrede
-
-        const processor = new RnnoiseAudioProcessor(inputVolume / 50);
-        await audioTrack.setProcessor(processor);
-
-        // Race condition: setup sırasında toggle tekrar değiştiyse iptal et
-        if (setupTokenRef.current !== token) {
-          await audioTrack.stopProcessor().catch(() => {});
-          return;
-        }
-        processorRef.current = processor;
-      } catch (err) {
-        console.error('RNNoise processor başlatılamadı:', err);
-        processorRef.current = null;
-      }
-    };
-
-    setup();
-  }, [localParticipant, inputVolume, isMicrophoneEnabled, noiseSuppressionEnabled]);
-
-  // Unmount'ta aktif processor'ı durdur
-  useEffect(() => {
+    const processor = new MicrophoneAudioProcessor();
+    processorRef.current = processor;
+    audioTrack.setProcessor(processor).catch((err) => {
+      console.warn('Mikrofon ses işlemcisi başlatılamadı:', err);
+    });
     return () => {
-      const trackPub = localParticipant?.getTrackPublication(Track.Source.Microphone);
-      trackPub?.track?.stopProcessor().catch(() => {});
       processorRef.current = null;
+      audioTrack.stopProcessor().catch((err) => {
+        console.warn('Mikrofon ses işlemcisi durdurulamadı:', err);
+      });
     };
-  }, [localParticipant]);
+  }, [audioTrack]);
+
+  useEffect(() => {
+    processorRef.current?.setGain(inputVolume / 100);
+    processorRef.current?.setIsolationEnabled(noiseSuppressionEnabled);
+  }, [audioTrack, inputVolume, noiseSuppressionEnabled]);
 
   const toggleMute = useCallback(() => {
     localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled);
