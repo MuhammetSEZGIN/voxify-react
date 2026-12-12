@@ -9,10 +9,10 @@ export const SCREEN_SHARE_QUALITIES = [
   {
     value: 'game',
     label: 'Oyun',
-    width: 1280,
-    height: 720,
+    width: 1920,
+    height: 1080,
     maxFramerate: 60,
-    maxBitrate: 3_000_000,
+    maxBitrate: 6_000_000,
     publishOptions: {
       degradationPreference: 'maintain-framerate',
       simulcast: false,
