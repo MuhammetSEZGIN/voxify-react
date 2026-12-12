@@ -41,53 +41,13 @@ body {
   font-family: 'Inter', system-ui, sans-serif;
 }
 
-.route-loading__mark {
-  position: relative;
-  z-index: 2;
-  width: 50px;
-  height: 50px;
-  display: grid;
-  place-items: center;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #4c8dff, #35e6d0);
-  color: #fff;
-  font-family: 'Space Grotesk', 'Inter', sans-serif;
-  font-size: 1.5rem;
-  font-weight: 700;
-  box-shadow: 0 0 35px rgba(53, 230, 208, 0.2);
-}
-
-.route-loading__pulse {
-  width: 88px;
-  height: 2px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: rgba(125, 172, 210, 0.14);
-}
-
-.route-loading__pulse::after {
-  content: '';
-  display: block;
-  width: 36px;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #4c8dff, #35e6d0);
-  animation: route-loading-slide 1.1s ease-in-out infinite alternate;
+.route-loading .update-logo {
+  width: 106px;
+  filter: drop-shadow(0 0 24px #3bc7ff47);
 }
 
 .route-loading__label {
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.04em;
-}
-
-@keyframes route-loading-slide {
-  from { transform: translateX(-8px); }
-  to { transform: translateX(60px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .route-loading__pulse::after {
-    animation: none;
-  }
 }

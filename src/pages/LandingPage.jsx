@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router';
+import UpdateLogo from '../components/layout/UpdateLogo';
+import desktopIcon from '../../src-tauri/icons/icon.png';
 import '../styles/landing.css';
 
 const DOWNLOAD_URL = import.meta.env.VITE_VERSION_LINK?.trim();
@@ -127,7 +129,7 @@ function ProductStage() {
       <div className="landing-product-window">
         <div className="landing-product-topbar">
           <div className="landing-product-brand">
-            <span className="landing-product-brand__mark">V</span>
+            <img className="landing-product-brand__mark" src={desktopIcon} alt="" />
             <span>VOXIFY</span>
           </div>
           <div className="landing-window-actions">
@@ -362,7 +364,7 @@ function LandingPage({ isAuthenticated = false }) {
       <header className="landing-header">
         <nav className="landing-nav" aria-label="Ana navigasyon">
           <Link className="landing-brand" to="/" aria-label="Voxify ana sayfa">
-            <img src="/logo.png" alt="" />
+            <img src={desktopIcon} alt="" /> Voxify
           </Link>
           <div className="landing-nav__links">
             <a href="#features">Özellikler</a>
@@ -492,7 +494,7 @@ function LandingPage({ isAuthenticated = false }) {
               <div className="landing-flow-visual__ring landing-flow-visual__ring--outer" />
               <div className="landing-flow-visual__ring landing-flow-visual__ring--middle" />
               <div className="landing-flow-visual__ring landing-flow-visual__ring--inner" />
-              <div className="landing-flow-visual__core">V</div>
+              <div className="landing-flow-visual__core"><UpdateLogo active /></div>
               <div className="landing-flow-node landing-flow-node--one"><span>A</span><i /></div>
               <div className="landing-flow-node landing-flow-node--two"><span>M</span><i /></div>
               <div className="landing-flow-node landing-flow-node--three"><span>D</span><i /></div>
@@ -586,7 +588,7 @@ function LandingPage({ isAuthenticated = false }) {
                 <div className="landing-device-window landing-device-window--front">
                   <div className="landing-device-window__top"><i /><i /><i /></div>
                   <div className="landing-device-window__body">
-                    <div className="landing-device-logo">V</div>
+                    <div className="landing-device-logo"><UpdateLogo active /></div>
                     <VoiceBars compact />
                     <strong>Bağlantın hazır</strong>
                     <small>Arkadaşların seni bekliyor</small>
@@ -618,7 +620,7 @@ function LandingPage({ isAuthenticated = false }) {
       <footer className="landing-footer">
         <div className="landing-shell landing-footer__content">
           <Link className="landing-brand landing-brand--footer" to="/" aria-label="Voxify ana sayfa">
-            <img src="/logo.png" alt="" />
+            <img src={desktopIcon} alt="" /> Voxify
           </Link>
           <p>Arkadaşlarınla aynı frekansta.</p>
           <div className="landing-footer__links">

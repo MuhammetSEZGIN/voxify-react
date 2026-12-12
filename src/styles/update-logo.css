@@ -1,0 +1,30 @@
+.update-logo {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.update-logo img,
+.update-logo canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.update-logo canvas {
+  position: absolute;
+  inset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .update-logo[data-active="true"] {
+    animation: update-logo-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes update-logo-pulse {
+  0%, 100% { transform: scale(1); }
+  48% { transform: scale(1.05); }
+  60% { transform: scale(1.025); }
+  72% { transform: scale(1.045); }
+}

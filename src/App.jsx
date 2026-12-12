@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router";
 import LandingPage from "./pages/LandingPage";
+import UpdateLogo from "./components/layout/UpdateLogo";
 import { useAuth } from "./hooks/useAuth";
 import ProtectedRoute from "./components/routes/ProtectedRoute";
 import "./styles/web.css";
@@ -15,8 +16,7 @@ const MainLayout = lazy(() => import("./components/layout/MainLayout"));
 function RouteLoading() {
   return (
     <div className="route-loading" role="status" aria-live="polite">
-      <span className="route-loading__mark">V</span>
-      <span className="route-loading__pulse" />
+      <UpdateLogo active />
       <span className="route-loading__label">Voxify hazırlanıyor</span>
     </div>
   );

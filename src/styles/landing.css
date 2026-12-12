@@ -108,7 +108,9 @@
 }
 
 .landing-brand {
-  width: 96px;
+  gap: 8px;
+  font: 700 1.35rem 'Space Grotesk', 'Inter', sans-serif;
+  letter-spacing: -0.05em;
   height: 58px;
   display: inline-flex;
   align-items: center;
@@ -117,8 +119,9 @@
 }
 
 .landing-brand img {
-  width: 96px;
-  height: 54px;
+  width: 40px;
+  height: 40px;
+  margin-top: 3px;
   object-fit: contain;
   filter: drop-shadow(0 0 16px rgba(53, 230, 208, 0.22));
 }
@@ -543,14 +546,6 @@
 .landing-product-brand__mark {
   width: 21px;
   height: 21px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  background: linear-gradient(135deg, var(--landing-blue), var(--landing-cyan));
-  color: #fff;
-  font-size: 0.72rem;
-  letter-spacing: -0.08em;
-  box-shadow: 0 0 14px rgba(53, 230, 208, 0.2);
 }
 
 .landing-window-actions {
@@ -1941,15 +1936,14 @@
   display: grid;
   place-items: center;
   border: 1px solid rgba(125, 227, 225, 0.4);
-  border-radius: 36px;
-  background: linear-gradient(145deg, rgba(58, 141, 255, 0.9), rgba(50, 217, 195, 0.78));
+  border-radius: 50%;
+  background: linear-gradient(145deg, #26375b, #101c33 64%, #153740);
   box-shadow: 0 0 0 12px rgba(53, 230, 208, 0.03), 0 0 75px rgba(53, 174, 230, 0.32);
-  color: #fff;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 3rem;
-  font-weight: 700;
-  letter-spacing: -0.09em;
-  transform: rotate(-5deg);
+}
+
+.landing-flow-visual__core .update-logo {
+  width: 78%;
+  top: 3%;
 }
 
 .landing-flow-node {
@@ -2393,17 +2387,7 @@
 .landing-device-logo {
   width: 62px;
   height: 62px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(83, 232, 217, 0.35);
-  border-radius: 20px;
-  background: linear-gradient(145deg, #357cf4, #39cdbd);
-  box-shadow: 0 0 0 8px rgba(53, 230, 208, 0.04), 0 0 35px rgba(53, 230, 208, 0.22);
-  color: #fff;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 1.7rem;
-  font-weight: 700;
-  letter-spacing: -0.09em;
+  filter: drop-shadow(0 0 18px #35e6d04d);
 }
 
 .landing-device-window__body .landing-voice-bars {
@@ -2531,13 +2515,7 @@
 }
 
 .landing-brand--footer {
-  width: 88px;
   height: 52px;
-}
-
-.landing-brand--footer img {
-  width: 88px;
-  height: 50px;
 }
 
 .landing-footer p,
@@ -2850,13 +2828,14 @@
   }
 
   .landing-brand {
-    width: 72px;
+    font-size: 1.1rem;
+    gap: 5px;
     height: 46px;
   }
 
   .landing-brand img {
-    width: 72px;
-    height: 44px;
+    width: 32px;
+    height: 32px;
   }
 
   .landing-nav__actions {
@@ -3042,8 +3021,6 @@
   .landing-flow-visual__core {
     width: 86px;
     height: 86px;
-    border-radius: 28px;
-    font-size: 2.3rem;
   }
 
   .landing-flow-node span {
@@ -3240,9 +3217,9 @@
     width: calc(100% - 14px);
   }
 
-  .landing-brand,
-  .landing-brand img {
-    width: 66px;
+  .landing-nav .landing-brand {
+    font-size: 0;
+    gap: 0;
   }
 
   .landing-button--nav {
