@@ -1,84 +1,100 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { createContext, useState, useEffect, useCallback, useRef } from 'react';
+import { isTauriRuntime } from './useWindowControls';
 
-let checkedOnce = false;
+const STARTUP_DELAY = 3_000;
 
-const isTauriRuntime = () =>
-  typeof window !== 'undefined'
-  && Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
+export const UpdaterContext = createContext(null);
 
 export function useUpdater() {
-  const [updateInfo, setUpdateInfo] = useState(null); // { version, body, update }
-  const [status, setStatus] = useState('idle'); // idle | checking | downloading | error
-  const [progress, setProgress] = useState(0); // 0-100
+  const [updateInfo, setUpdateInfo] = useState(null);
+  const [status, setStatus] = useState('idle');
+  const [progress, setProgress] = useState(0);
   const [errorMsg, setErrorMsg] = useState('');
-  const downloadedRef = useRef(0);
-  const totalRef = useRef(0);
+  const checkedOnce = useRef(false);
+  const busy = useRef(false);
 
-  const checkForUpdate = useCallback(async () => {
-    if (!isTauriRuntime()) return;
-    if (status === 'checking' || status === 'downloading') return;
+  const checkForUpdate = useCallback(async ({ notify = false } = {}) => {
+    if (!isTauriRuntime() || busy.current) return;
+    checkedOnce.current = true;
+    busy.current = true;
+    setUpdateInfo(null);
+    setStatus('checking');
+    setErrorMsg('');
     try {
-      setStatus('checking');
       const { check } = await import('@tauri-apps/plugin-updater');
-      const update = await check();
-      console.log('[Updater] check result:', update);
-      if (update?.available) {
-        setUpdateInfo({ version: update.version, body: update.body, update });
+      const update = await check({ timeout: 15_000 });
+      if (update) {
+        setUpdateInfo({ update, notify });
+        setStatus('available');
+      } else {
+        setStatus('current');
       }
-      setStatus('idle');
     } catch (err) {
       console.error('[Updater] check failed:', err);
-      setStatus('idle');
+      setStatus('error');
+      setErrorMsg('Sürüm kontrol edilemedi.');
+    } finally {
+      busy.current = false;
     }
-  }, [status]);
+  }, []);
 
   const installUpdate = useCallback(async () => {
-    if (!isTauriRuntime()) return;
-    if (!updateInfo?.update) return;
+    if (!updateInfo || busy.current) return;
+    busy.current = true;
+    setErrorMsg('');
     try {
       setStatus('downloading');
       setProgress(0);
-      setErrorMsg('');
-      downloadedRef.current = 0;
-      totalRef.current = 0;
-
+      let total = 0;
+      let downloaded = 0;
       await updateInfo.update.downloadAndInstall((event) => {
-        console.log('[Updater] download event:', event);
         if (event.event === 'Started') {
-          totalRef.current = event.data.contentLength ?? 0;
+          total = event.data.contentLength ?? 0;
         } else if (event.event === 'Progress') {
-          downloadedRef.current += event.data.chunkLength;
-          if (totalRef.current > 0) {
-            setProgress(Math.round((downloadedRef.current / totalRef.current) * 100));
-          }
+          downloaded += event.data.chunkLength;
+          if (total > 0) setProgress(Math.min(100, Math.round(downloaded / total * 100)));
         } else if (event.event === 'Finished') {
           setProgress(100);
-          console.log('[Updater] download finished, installer running...');
         }
       });
 
-      // NSIS installer takes over after this — no manual restart needed
+      // Windows kurucusu uygulamayı zaten kapatır. Diğer platformlarda yeniden başlat.
+      const { relaunch } = await import('@tauri-apps/plugin-process');
+      await relaunch();
     } catch (err) {
       console.error('[Updater] install failed:', err);
-      setErrorMsg(String(err?.message ?? err));
       setStatus('error');
+      setErrorMsg('Güncelleme yüklenemedi.');
+    } finally {
+      busy.current = false;
     }
   }, [updateInfo]);
 
   const dismiss = useCallback(() => {
+    if (busy.current) return;
     setUpdateInfo(null);
     setStatus('idle');
     setErrorMsg('');
   }, []);
 
   useEffect(() => {
-    if (checkedOnce || !isTauriRuntime()) return undefined;
-    const t = setTimeout(() => {
-      checkedOnce = true;
-      checkForUpdate();
-    }, 3000);
-    return () => clearTimeout(t);
+    if (!isTauriRuntime() || checkedOnce.current) return;
+    const timer = setTimeout(() => {
+      if (!checkedOnce.current) checkForUpdate({ notify: true });
+    }, STARTUP_DELAY);
+    return () => clearTimeout(timer);
   }, [checkForUpdate]);
 
-  return { updateInfo, status, progress, errorMsg, checkForUpdate, installUpdate, dismiss };
+  useEffect(() => {
+    if (!updateInfo) return;
+    return () => {
+      updateInfo.update.close().catch((err) => console.warn('[Updater] close failed:', err));
+    };
+  }, [updateInfo]);
+
+  return {
+    updateInfo: updateInfo?.update,
+    showNotification: updateInfo?.notify,
+    status, progress, errorMsg, checkForUpdate, installUpdate, dismiss,
+  };
 }

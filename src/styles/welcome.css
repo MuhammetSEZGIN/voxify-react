@@ -89,14 +89,6 @@
   background-clip: text;
 }
 
-.welcome-page__subtitle {
-  font-size: 15px;
-  color: #8b949e;
-  text-align: center;
-  line-height: 1.5;
-  max-width: 440px;
-}
-
 /* ── Download Card ── */
 .welcome-page__download-card {
   width: 100%;
@@ -115,42 +107,6 @@
 
 .welcome-page__download-card:hover {
   border-color: rgba(43, 140, 238, 0.2);
-}
-
-.welcome-page__download-header {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.welcome-page__download-icon-wrap {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(43, 140, 238, 0.15) 0%, rgba(88, 101, 242, 0.15) 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.welcome-page__download-icon {
-  font-size: 26px;
-  color: #2b8cee;
-}
-
-.welcome-page__download-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #e6edf3;
-  text-align: center;
-}
-
-.welcome-page__download-desc {
-  font-size: 13px;
-  color: #6e7681;
-  text-align: center;
-  line-height: 1.5;
 }
 
 /* Version badge & row */
@@ -280,33 +236,6 @@
   overflow-y: auto;
 }
 
-.welcome-page__install-btn {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  border-radius: 8px;
-  border: none;
-  background: #23a559;
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-  transition: background 0.15s ease, transform 0.15s ease;
-}
-
-.welcome-page__install-btn:hover:not(:disabled) {
-  background: #2ea043;
-  transform: translateY(-1px);
-}
-
-.welcome-page__install-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
 .welcome-page__version-dot {
   width: 6px;
   height: 6px;
@@ -318,28 +247,6 @@
 @keyframes welcome-dot-blink {
   0%, 100% { opacity: 1; }
   50%      { opacity: 0.3; }
-}
-
-/* Platform info */
-.welcome-page__platform-info {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.welcome-page__platform-tag {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  color: #6e7681;
-}
-
-.welcome-page__platform-tag .material-symbols-outlined {
-  font-size: 16px;
-  color: #8b949e;
 }
 
 /* Download Button */
@@ -376,16 +283,21 @@
   transition: opacity 0.2s;
 }
 
-.welcome-page__download-btn:hover {
+.welcome-page__download-btn:disabled {
+  cursor: wait;
+  opacity: 0.75;
+}
+
+.welcome-page__download-btn:hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(43, 140, 238, 0.35);
 }
 
-.welcome-page__download-btn:hover::before {
+.welcome-page__download-btn:hover:not(:disabled)::before {
   opacity: 1;
 }
 
-.welcome-page__download-btn:active {
+.welcome-page__download-btn:active:not(:disabled) {
   transform: translateY(0);
   box-shadow: 0 2px 8px rgba(43, 140, 238, 0.2);
 }
@@ -408,49 +320,8 @@
   color: #6e7681;
 }
 
-/* ── Features Grid ── */
-.welcome-page__features {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  width: 100%;
-}
-
-.welcome-page__feature {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 16px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  transition: background 0.2s, border-color 0.2s;
-}
-
-.welcome-page__feature:hover {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08);
-}
-
-.welcome-page__feature-icon {
-  font-size: 22px;
-  color: #5865f2;
-}
-
-.welcome-page__feature-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: #8b949e;
-  text-align: center;
-}
-
 /* ── Responsive ── */
 @media (max-width: 520px) {
-  .welcome-page__features {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   .welcome-page__card {
     gap: 24px;
   }
