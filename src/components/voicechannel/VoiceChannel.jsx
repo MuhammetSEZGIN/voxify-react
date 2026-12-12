@@ -360,12 +360,6 @@ const VoiceChannel = ({
           autoGainControl: true,
           suppressLocalAudioPlayback: true
         },
-        publishDefaults: {
-          screenShareEncoding: {
-            maxBitrate: 3_000_000,
-            maxFramerate: 15,
-          },
-        },
       }}
       style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }}
     >

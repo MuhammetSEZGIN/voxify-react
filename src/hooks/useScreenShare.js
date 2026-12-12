@@ -4,8 +4,20 @@ import { Track } from 'livekit-client';
 
 export const SCREEN_SHARE_QUALITIES = [
   { value: 'low', label: '720p', width: 1280, height: 720, maxFramerate: 30, maxBitrate: 500_000 },
-  { value: 'medium', label: '1080p', width: 1920, height: 1080, maxFramerate: 60, maxBitrate: 1_500_000 },
-  { value: 'high', label: '1440p', width: 2560, height: 1440, maxFramerate: 60, maxBitrate: 3_000_000 },
+  { value: 'medium', label: '1080p', width: 1920, height: 1080, maxFramerate: 60, maxBitrate: 2_500_000 },
+  { value: 'high', label: '1440p', width: 2560, height: 1440, maxFramerate: 60, maxBitrate: 4_000_000 },
+  {
+    value: 'game',
+    label: 'Oyun',
+    width: 1920,
+    height: 1080,
+    maxFramerate: 60,
+    maxBitrate: 6_000_000,
+    publishOptions: {
+      degradationPreference: 'maintain-framerate',
+      simulcast: false,
+    },
+  },
 ];
 
 const QUALITY_BY_VALUE = Object.fromEntries(
@@ -81,27 +93,19 @@ export function useScreenShare({ onStarted } = {}) {
           autoGainControl: false,
         },
         selfBrowserSurface: 'include',
-        contentHint: quality === 'high' ? 'detail' : 'motion',
+        contentHint: preset.value === 'high' ? 'detail' : 'motion',
         resolution: {
           width: preset.width,
           height: preset.height,
           frameRate: preset.maxFramerate,
         },
+      }, {
+        ...preset.publishOptions,
+        screenShareEncoding: {
+          maxBitrate: preset.maxBitrate,
+          maxFramerate: preset.maxFramerate,
+        },
       });
-
-      const publication = localParticipant.getTrackPublication(Track.Source.ScreenShare);
-      if (publication?.videoTrack?.sender) {
-        const sender = publication.videoTrack.sender;
-        const parameters = sender.getParameters();
-        parameters.encodings = parameters.encodings?.length
-          ? parameters.encodings.map((encoding) => ({
-              ...encoding,
-              maxBitrate: preset.maxBitrate,
-              maxFramerate: preset.maxFramerate,
-            }))
-          : [{ maxBitrate: preset.maxBitrate, maxFramerate: preset.maxFramerate }];
-        await sender.setParameters(parameters).catch(() => {});
-      }
       onStarted?.();
       return true;
     } catch (err) {
