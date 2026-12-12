@@ -202,16 +202,15 @@ function BrowserDownloadCard() {
 function WelcomePage() {
   const { status, progress, updateInfo } = useContext(UpdaterContext);
   const updating = status === 'downloading';
-  const active = updating || status === 'checking';
 
   return (
-    <main className="welcome-page" data-active={active} data-updating={updating}>
+    <main className="welcome-page" data-updating={updating}>
       <div className="welcome-page__card">
         <div className="welcome-page__hero">
           <div className="welcome-page__visual" aria-hidden="true">
             <Waveform />
             <div className="welcome-page__logo-wrapper">
-              <UpdateLogo active={active} progress={updating ? progress : null} />
+              <UpdateLogo active progress={updating ? progress : null} />
               {updating && progress !== null && (
                 <span className="welcome-page__percent">%{progress}</span>
               )}

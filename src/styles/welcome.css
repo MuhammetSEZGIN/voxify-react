@@ -77,9 +77,9 @@
   width: var(--disc);
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 1px solid #8cbaff54;
+  border: 1px solid #8ed7ff80;
   background: linear-gradient(145deg, #26375b, #101c33 64%, #153740);
-  box-shadow: 0 0 60px #4368ff42, inset 0 1px 12px #a8d4ff12;
+  box-shadow: -18px 0 70px #625af84a, 18px 0 70px #20d9d03d, inset 0 0 28px #60bcff1a;
 }
 
 .welcome-page__logo-wrapper::before,
@@ -108,11 +108,6 @@
   padding-block: 48px;
 }
 
-.welcome-page[data-active="true"] .welcome-page__logo-wrapper {
-  border-color: #8ed7ff80;
-  box-shadow: -18px 0 70px #625af84a, 18px 0 70px #20d9d03d, inset 0 0 28px #60bcff1a;
-}
-
 .welcome-page__percent {
   position: absolute;
   bottom: 0;
@@ -129,18 +124,18 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .welcome-page[data-active="true"] .welcome-page__waveform span {
+  .welcome-page__waveform span {
     animation: welcome-signal 1.6s ease-in-out infinite;
     animation-delay: calc(var(--bar) * -72ms);
   }
 
-  .welcome-page[data-active="true"] .welcome-page__logo-wrapper::before,
-  .welcome-page[data-active="true"] .welcome-page__logo-wrapper::after {
+  .welcome-page__logo-wrapper::before,
+  .welcome-page__logo-wrapper::after {
     animation: welcome-ripple 3.2s ease-out infinite;
     border-color: #6cecff73;
   }
 
-  .welcome-page[data-active="true"] .welcome-page__logo-wrapper::after {
+  .welcome-page__logo-wrapper::after {
     inset: -9%;
     animation-delay: -1.6s;
   }
