@@ -24,9 +24,7 @@ function Waveform() {
 function WelcomePage() {
   const [version, setVersion] = useState(null);
   const [status, setStatus] = useState('idle');
-  const [hovered, setHovered] = useState(false);
   const checking = status === 'checking';
-  const active = checking || hovered;
   // The updater feed can point to a signed ZIP. Use the manual installer route for browsers.
   const installer = version ? `${baseUrl}/download/${target}/${version}` : downloadUrl;
 
@@ -50,17 +48,13 @@ function WelcomePage() {
   }
 
   return (
-    <main className="welcome-page" data-active={active}>
+    <main className="welcome-page">
       <div className="welcome-page__card">
         <div className="welcome-page__hero">
           <div className="welcome-page__visual" aria-hidden="true">
             <Waveform />
-            <div
-              className="welcome-page__logo-wrapper"
-              onPointerEnter={() => setHovered(true)}
-              onPointerLeave={() => setHovered(false)}
-            >
-              <UpdateLogo active={active} />
+            <div className="welcome-page__logo-wrapper">
+              <UpdateLogo active />
             </div>
             <Waveform />
           </div>
