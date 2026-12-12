@@ -8,7 +8,7 @@ export const UpdaterContext = createContext(null);
 export function useUpdater() {
   const [updateInfo, setUpdateInfo] = useState(null);
   const [status, setStatus] = useState('idle');
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const checkedOnce = useRef(false);
   const busy = useRef(false);
@@ -44,15 +44,16 @@ export function useUpdater() {
     setErrorMsg('');
     try {
       setStatus('downloading');
-      setProgress(0);
+      setProgress(null);
       let total = 0;
       let downloaded = 0;
       await updateInfo.update.downloadAndInstall((event) => {
         if (event.event === 'Started') {
           total = event.data.contentLength ?? 0;
+          if (total > 0) setProgress(0);
         } else if (event.event === 'Progress') {
           downloaded += event.data.chunkLength;
-          if (total > 0) setProgress(Math.min(100, Math.round(downloaded / total * 100)));
+          if (total > 0) setProgress(Math.min(99, Math.floor(downloaded / total * 100)));
         } else if (event.event === 'Finished') {
           setProgress(100);
         }
@@ -94,7 +95,7 @@ export function useUpdater() {
 
   return {
     updateInfo: updateInfo?.update,
-    showNotification: updateInfo?.notify,
+    showNotification: updateInfo?.notify || status === 'downloading' || (updateInfo && status === 'error'),
     status, progress, errorMsg, checkForUpdate, installUpdate, dismiss,
   };
 }

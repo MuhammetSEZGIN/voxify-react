@@ -4,8 +4,24 @@ import { UpdaterContext } from '../hooks/useUpdater';
 import { isTauriRuntime } from '../hooks/useWindowControls';
 import { VersionService } from '../services/VersionService';
 import packageJson from '../../package.json';
+import UpdateLogo from '../components/layout/UpdateLogo';
 
 const DOWNLOAD_URL = import.meta.env.VITE_VERSION_LINK;
+
+const waveformHeights = [
+  25, 39, 66, 48, 24, 34, 80, 100, 60, 45, 68, 37, 21, 15, 33, 52,
+  40, 28, 60, 82, 54, 28, 38, 19, 13, 31, 46, 25, 17, 10, 18, 9,
+];
+
+function Waveform() {
+  return (
+    <div className="welcome-page__waveform">
+      {waveformHeights.map((height, index) => (
+        <span key={index} style={{ height: `${height}%`, '--bar': index }} />
+      ))}
+    </div>
+  );
+}
 
 function compareVersions(v1, v2) {
   const p1 = String(v1 || '').replace(/^v/, '').split('.').map(Number);
@@ -20,21 +36,21 @@ function compareVersions(v1, v2) {
 }
 
 function DesktopUpdateCard() {
-  const { updateInfo, status, progress, errorMsg, checkForUpdate, installUpdate } = useContext(UpdaterContext);
+  const { updateInfo, status, errorMsg, checkForUpdate, installUpdate } = useContext(UpdaterContext);
   const checking = status === 'checking';
-  const installing = status === 'downloading';
 
   return (
     <div className="welcome-page__download-card">
       <div className="welcome-page__version-row">
-        <span className="welcome-page__version-badge" role="status">
+        <span className="welcome-page__version-badge" role="status" data-current={status === 'current'}>
+          <span className="welcome-page__version-dot" />
           v{packageJson.version}{status === 'current' && ' · Güncel'}
         </span>
         <button
           type="button"
           className="welcome-page__check-btn"
           onClick={() => checkForUpdate()}
-          disabled={checking || installing}
+          disabled={checking}
         >
           <span aria-hidden="true" className={`material-symbols-outlined welcome-page__check-icon ${checking ? 'welcome-page__check-icon--spin' : ''}`}>
             sync
@@ -48,13 +64,10 @@ function DesktopUpdateCard() {
           type="button"
           className="welcome-page__download-btn"
           onClick={installUpdate}
-          disabled={installing}
           title="Güncelle ve yeniden başlat"
         >
           <span aria-hidden="true" className="material-symbols-outlined">system_update</span>
-          {installing
-            ? (progress === 100 ? 'Kuruluyor…' : `Güncelleniyor… %${progress}`)
-            : `Güncelle · v${updateInfo.version}`}
+          Güncelle · v{updateInfo.version}
         </button>
       )}
     </div>
@@ -187,28 +200,40 @@ function BrowserDownloadCard() {
 }
 
 function WelcomePage() {
+  const { status, progress, updateInfo } = useContext(UpdaterContext);
+  const updating = status === 'downloading';
+  const active = updating || status === 'checking';
+
   return (
-    <main className="welcome-page">
+    <main className="welcome-page" data-active={active} data-updating={updating}>
       <div className="welcome-page__card">
-        {/* Hero */}
         <div className="welcome-page__hero">
-          <div className="welcome-page__logo-wrapper">
-            <div className="welcome-page__logo-glow" />
-            <img
-              src="/logo.png"
-              alt="Voxify Logo"
-              className="welcome-page__logo"
-            />
+          <div className="welcome-page__visual" aria-hidden="true">
+            <Waveform />
+            <div className="welcome-page__logo-wrapper">
+              <UpdateLogo active={active} progress={updating ? progress : null} />
+              {updating && progress !== null && (
+                <span className="welcome-page__percent">%{progress}</span>
+              )}
+            </div>
+            <Waveform />
           </div>
-          <h1 className="welcome-page__title welcome-page__title-accent">Voxify</h1>
+          <h1 className="welcome-page__title">Voxify</h1>
+          {updating ? (
+            <p
+              className="welcome-page__hint"
+              role="progressbar"
+              aria-label="Voxify güncellemesi"
+              aria-valuenow={progress ?? undefined}
+            >
+              v{updateInfo.version} {progress === 100 ? 'kuruluma hazırlanıyor…' : 'indiriliyor…'}
+            </p>
+          ) : (
+            <p className="welcome-page__hint">Sohbete katılmak için bir klan seç.</p>
+          )}
         </div>
 
-        {isTauriRuntime() ? <DesktopUpdateCard /> : <BrowserDownloadCard />}
-
-        <div className="welcome-page__hint">
-          <span className="material-symbols-outlined">arrow_back</span>
-          <span>Bir klan seç</span>
-        </div>
+        {!updating && (isTauriRuntime() ? <DesktopUpdateCard /> : <BrowserDownloadCard />)}
       </div>
     </main>
   );

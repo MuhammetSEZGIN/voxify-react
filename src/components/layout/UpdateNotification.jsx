@@ -1,4 +1,5 @@
 import React from 'react';
+import UpdateLogo from './UpdateLogo';
 import '../../styles/update-notification.css';
 
 function UpdateNotification({ updateInfo, status, progress, errorMsg, onInstall, onDismiss }) {
@@ -8,19 +9,19 @@ function UpdateNotification({ updateInfo, status, progress, errorMsg, onInstall,
   const isError = status === 'error';
 
   return (
-    <div className="update-notification">
+    <div className="update-notification" data-updating={isDownloading}>
       <div className="update-notification__icon">
-        <span className="material-symbols-outlined">system_update</span>
+        <UpdateLogo active={isDownloading} progress={progress} />
       </div>
       <div className="update-notification__content">
         <div className="update-notification__title">
-          Voxify {updateInfo.version} mevcut
+          Voxify {updateInfo.version}{!isDownloading && ' mevcut'}
         </div>
-        {updateInfo.body && (
+        {!isDownloading && updateInfo.body && (
           <div className="update-notification__notes">{updateInfo.body}</div>
         )}
-        {isDownloading && (
-          <div className="update-notification__progress-bar">
+        {isDownloading && progress !== null && (
+          <div className="update-notification__progress-bar" role="progressbar" aria-label="Voxify güncellemesi" aria-valuenow={progress}>
             <div
               className="update-notification__progress-fill"
               style={{ width: `${progress}%` }}
@@ -49,8 +50,9 @@ function UpdateNotification({ updateInfo, status, progress, errorMsg, onInstall,
           </>
         )}
         {isDownloading && (
-          <span className="update-notification__downloading">
-            İndiriliyor… {progress > 0 ? `${progress}%` : ''}
+          <span className="update-notification__downloading" role="status">
+            {progress === 100 ? 'Kurulum hazırlanıyor…' : 'İndiriliyor…'}
+            {progress !== null && progress < 100 && <span aria-hidden="true"> %{progress}</span>}
           </span>
         )}
       </div>
