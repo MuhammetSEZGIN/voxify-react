@@ -1,54 +1,15 @@
 import React, { createContext, useMemo, useState, useEffect, useCallback } from "react";
-import { LazyStore } from "@tauri-apps/plugin-store";
 import AuthService from "../services/AuthService";
 import UserService from "../services/UserService";
+import {
+  clearAuthSession,
+  getAuthSessionVersion,
+  onAuthSessionCleared,
+  persistGet,
+  persistSet,
+} from "../utils/authSession";
 
 const AuthContext = createContext(null);
-
-// AppData/Roaming/com.voxify.desktop/auth.json — installer tarafından silinmez
-const authStore = new LazyStore("auth.json", { autoSave: true });
-
-// Tauri store yalnızca gerçek Tauri runtime'ında çalışır; `npm run dev` gibi
-// düz tarayıcı ortamında window.__TAURI_INTERNALS__ yok, çağrı her zaman patlar.
-const isTauriRuntime = () =>
-  typeof window !== "undefined" && Boolean(window.__TAURI_INTERNALS__ || window.__TAURI__);
-
-// Hem store hem localStorage'a yaz (servisler localStorage'dan okur)
-async function persistSet(key, value) {
-  const serialized = typeof value === "string" ? value : JSON.stringify(value);
-  localStorage.setItem(key, serialized);
-  if (!isTauriRuntime()) return;
-  try {
-    await authStore.set(key, value);
-  } catch (error) {
-    // localStorage yazımı başarılı oldu ama Tauri store diskte diverge etti —
-    // bir sonraki restart'ta persistGet localStorage'a düşer, ama en azından loglanmalı.
-    console.error(`[Auth] authStore.set("${key}") başarısız, localStorage ile senkron değil:`, error);
-  }
-}
-
-async function persistRemove(key) {
-  localStorage.removeItem(key);
-  if (!isTauriRuntime()) return;
-  try {
-    await authStore.delete(key);
-  } catch (error) {
-    console.error(`[Auth] authStore.delete("${key}") başarısız, localStorage ile senkron değil:`, error);
-  }
-}
-
-// Store'dan oku; boşsa localStorage'a bak (update sonrası kurtarma)
-async function persistGet(key) {
-  if (isTauriRuntime()) {
-    try {
-      const storeVal = await authStore.get(key);
-      if (storeVal !== null && storeVal !== undefined) return storeVal;
-    } catch { /* ignore */ }
-  }
-  // Store boş/yok — localStorage'dan oku (ilk migration, kurtarma veya tarayıcı ortamı)
-  const lsVal = localStorage.getItem(key);
-  return lsVal ?? null;
-}
 
 function decodeJwt(token) {
   try {
@@ -113,83 +74,84 @@ function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [passwordChanged, setPasswordChanged] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+    const version = getAuthSessionVersion();
+    const isCurrent = () => !cancelled && version === getAuthSessionVersion();
+    const unsubscribe = onAuthSessionCleared(({ detail }) => {
+      setToken(null);
+      setUser(null);
+      setLoading(false);
+      setPasswordChanged(detail.passwordChanged);
+    });
+
     const initAuth = async () => {
-      const storedToken = await persistGet("token");
-      const storedRefreshToken = await persistGet("refreshToken");
-      const rawUser = await persistGet("user");
-      const storedUser = typeof rawUser === "string"
-        ? (() => { try { return JSON.parse(rawUser); } catch { return null; } })()
-        : rawUser;
+      try {
+        const storedToken = await persistGet("token");
+        if (!storedToken || !isCurrent()) return;
+        const storedRefreshToken = await persistGet("refreshToken");
+        const rawUser = await persistGet("user");
+        if (!isCurrent()) return;
+        const storedUser = typeof rawUser === "string"
+          ? (() => { try { return JSON.parse(rawUser); } catch { return null; } })()
+          : rawUser;
 
-      if (!storedToken) {
-        setLoading(false);
-        return;
-      }
+        // Restore credentials when the desktop store survived an update.
+        if (!localStorage.getItem("token")) {
+          localStorage.setItem("token", storedToken);
+          if (storedRefreshToken) localStorage.setItem("refreshToken", storedRefreshToken);
+          if (storedUser) localStorage.setItem("user", JSON.stringify(storedUser));
+        }
 
-      // Store'da varsa localStorage'ı da güncelle (update sonrası kurtarma)
-      if (!localStorage.getItem("token")) {
-        localStorage.setItem("token", storedToken);
-        if (storedRefreshToken) localStorage.setItem("refreshToken", storedRefreshToken);
-        if (storedUser) localStorage.setItem("user", JSON.stringify(storedUser));
-        console.info("[Auth] Restored auth data from store to localStorage");
-      }
+        const decoded = decodeJwt(storedToken);
+        const now = Math.floor(Date.now() / 1000);
+        let nextUser = storedUser ?? mapClaimsToUser(decoded?.user ?? decoded);
 
-      const decoded = decodeJwt(storedToken);
-      const now = Math.floor(Date.now() / 1000);
-      const isExpired = decoded?.exp && decoded.exp < now;
-
-      if (isExpired && storedRefreshToken) {
-        try {
+        if (decoded?.exp && decoded.exp <= now) {
+          if (!storedRefreshToken) {
+            await clearAuthSession(version);
+            return;
+          }
           const userId = storedUser?.id || decoded?.sub || decoded?.nameid || '';
           const data = await AuthService.refreshToken(userId, storedRefreshToken);
-          const newToken = data.accessToken || data.token;
-          const newRefreshToken = data.refreshToken;
+          if (!isCurrent()) return;
 
-          await persistSet("token", newToken);
-          if (newRefreshToken) await persistSet("refreshToken", newRefreshToken);
-          setToken(newToken);
-
-          const newDecoded = decodeJwt(newToken);
-          let refreshedUser = mapClaimsToUser(newDecoded);
-          if (storedUser?.id) refreshedUser.id = storedUser.id;
-          if (storedUser?.sessionId) refreshedUser.sessionId = storedUser.sessionId;
-          refreshedUser = await hydrateUserProfile(refreshedUser);
-          setUser(refreshedUser);
-          await persistSet("user", refreshedUser);
-          console.info("[Auth] Token refreshed successfully");
-        } catch (error) {
-          console.error("[Auth] Token refresh failed, logging out:", error);
-          await persistRemove("token");
-          await persistRemove("refreshToken");
-          await persistRemove("user");
-          setToken(null);
-          setUser(null);
+          const refreshedToken = data.accessToken || data.token;
+          nextUser = mapClaimsToUser(decodeJwt(refreshedToken));
+          if (!nextUser) throw new Error("Token refresh failed");
+          if (storedUser?.id) nextUser.id = storedUser.id;
+          if (storedUser?.sessionId) nextUser.sessionId = storedUser.sessionId;
+          await persistSet("token", refreshedToken, version);
+          if (data.refreshToken) await persistSet("refreshToken", data.refreshToken, version);
         }
-      } else if (isExpired) {
-        console.warn("[Auth] Token expired, no refresh token available");
-        await persistRemove("token");
-        await persistRemove("refreshToken");
-        await persistRemove("user");
-        setToken(null);
-        setUser(null);
-      } else {
-        setToken(storedToken);
-        const resolvedUser = storedUser
-          ?? mapClaimsToUser(decoded?.user ? decoded.user : decoded);
-        const hydratedUser = await hydrateUserProfile(resolvedUser);
-        setUser(hydratedUser);
-        if (hydratedUser) await persistSet("user", hydratedUser);
-      }
 
-      setLoading(false);
+        if (!isCurrent()) return;
+        const hydratedUser = await hydrateUserProfile(nextUser);
+        if (!isCurrent()) return;
+        setToken(localStorage.getItem("token"));
+        setUser(hydratedUser);
+        if (hydratedUser) await persistSet("user", hydratedUser, version);
+      } catch (error) {
+        if (isCurrent()) {
+          console.error("[Auth] Oturum geri yüklenemedi:", error);
+          await clearAuthSession(version);
+        }
+      } finally {
+        if (isCurrent()) setLoading(false);
+      }
     };
 
     initAuth();
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
   const login = useCallback(async (userName, password) => {
+    const version = getAuthSessionVersion();
     try {
       const userData = { userName, password, deviceInfo: navigator.userAgent };
       const data = await AuthService.login(userData);
@@ -200,17 +162,19 @@ function AuthProvider({ children }) {
         throw new Error('Giriş yanıtında geçerli bir erişim tokenı bulunamadı.');
       }
 
-      setToken(tkn);
-      await persistSet("token", tkn);
-      if (rtkn) await persistSet("refreshToken", rtkn);
+      await persistSet("token", tkn, version);
+      if (rtkn) await persistSet("refreshToken", rtkn, version);
 
       const decoded = decodeJwt(tkn);
       let nextUser = data.user ? mapClaimsToUser(data.user) : mapClaimsToUser(decoded);
       if (nextUser && data.userID) nextUser.id = data.userID;
       if (nextUser && data.sessionId) nextUser.sessionId = data.sessionId;
       nextUser = await hydrateUserProfile(nextUser);
+      if (version !== getAuthSessionVersion()) throw new Error("Oturum kapatıldı. Tekrar giriş yapın.");
       setUser(nextUser);
-      if (nextUser) await persistSet("user", nextUser);
+      setToken(localStorage.getItem("token"));
+      setPasswordChanged(false);
+      if (nextUser) await persistSet("user", nextUser, version);
     } catch (error) {
       console.error("Login error", error);
       throw error;
@@ -218,20 +182,23 @@ function AuthProvider({ children }) {
   }, []);
 
   const register = useCallback(async (userData) => {
+    const version = getAuthSessionVersion();
     try {
       const data = await AuthService.register(userData);
       const tkn = data.accessToken || data.token;
       const rtkn = data.refreshToken;
 
-      setToken(tkn);
-      await persistSet("token", tkn);
-      if (rtkn) await persistSet("refreshToken", rtkn);
+      if (tkn) await persistSet("token", tkn, version);
+      if (rtkn) await persistSet("refreshToken", rtkn, version);
 
       const decoded = decodeJwt(tkn);
       const rawUser = data.user ?? decoded?.user ?? decoded;
       const nextUser = await hydrateUserProfile(mapClaimsToUser(rawUser));
+      if (version !== getAuthSessionVersion()) throw new Error("Oturum kapatıldı. Tekrar giriş yapın.");
       setUser(nextUser);
-      if (nextUser) await persistSet("user", nextUser);
+      setToken(tkn ? localStorage.getItem("token") : null);
+      setPasswordChanged(false);
+      if (nextUser) await persistSet("user", nextUser, version);
     } catch (error) {
       console.error("Registration error", error);
       throw error;
@@ -240,29 +207,28 @@ function AuthProvider({ children }) {
 
   // Profil güncellemesi gibi backend'den dönen kısmi verilerle in-memory user'ı yeniler.
   const updateUser = useCallback(async (updates) => {
+    const version = getAuthSessionVersion();
     setUser((prev) => {
+      if (!prev || version !== getAuthSessionVersion()) return prev;
       const next = { ...prev, ...updates };
-      persistSet("user", next);
+      persistSet("user", next, version);
       return next;
     });
   }, []);
 
   const logout = useCallback(async () => {
+    const version = getAuthSessionVersion();
     try {
       if (user?.sessionId) await AuthService.logoutSession(user.sessionId);
     } catch (error) {
       console.error("Logout session error", error);
     }
-    await persistRemove("token");
-    await persistRemove("refreshToken");
-    await persistRemove("user");
-    setUser(null);
-    setToken(null);
+    await clearAuthSession(version);
   }, [user?.sessionId]);
 
   const value = useMemo(
-    () => ({ user, token, isAuthenticated: !!token, loading, login, register, logout, updateUser }),
-    [user, token, loading, login, register, logout, updateUser]
+    () => ({ user, token, isAuthenticated: !!token, loading, login, register, logout, updateUser, passwordChanged }),
+    [user, token, loading, login, register, logout, updateUser, passwordChanged]
   );
 
   return <AuthContext.Provider value={value}>{!loading && children}</AuthContext.Provider>;

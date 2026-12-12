@@ -1,6 +1,8 @@
 import axios from "axios";
+import { clearAuthSession, getAuthSessionVersion, persistSet } from "../utils/authSession";
 
 const API_URL = import.meta.env.VITE_BASE_URL || "http://localhost:5000";
+const REVOKED_SESSION_MESSAGE = "Session is no longer valid. Please sign in again.";
 
 const api = axios.create({
   baseURL: API_URL,
@@ -11,11 +13,17 @@ const api = axios.create({
 
 api.interceptors.request.use(
   (config) => {
+    const version = getAuthSessionVersion();
+    if (config.authSessionVersion !== undefined && config.authSessionVersion !== version) {
+      throw new axios.CanceledError("Oturum değişti");
+    }
+
     console.log(`[API REQUEST] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
 
-    const token = localStorage.getItem("token");
+    const token = config.skipAuth ? null : localStorage.getItem("token");
     if (token) {
       config.headers["Authorization"] = `Bearer ${token}`;
+      config.authSessionVersion = version;
     }
 
     return config;
@@ -25,17 +33,10 @@ api.interceptors.request.use(
   }
 );
 
-function clearSessionAndRedirect() {
-  localStorage.removeItem("token");
-  localStorage.removeItem("refreshToken");
-  localStorage.removeItem("user");
-  window.location.href = "/login";
-}
-
 // Eşzamanlı 401'lerde tek bir refresh isteği paylaşılır.
-let refreshPromise = null;
+let pendingRefresh;
 
-async function refreshAccessToken() {
+async function refreshAccessToken(version) {
   const refreshToken = localStorage.getItem("refreshToken");
   if (!refreshToken) {
     throw new Error("Refresh token yok");
@@ -67,45 +68,46 @@ async function refreshAccessToken() {
     throw new Error("Refresh yanıtında token yok");
   }
 
-  localStorage.setItem("token", newToken);
-  if (newRefreshToken) localStorage.setItem("refreshToken", newRefreshToken);
-
-  return newToken;
+  const tokenWrite = persistSet("token", newToken, version);
+  const refreshTokenWrite = newRefreshToken && persistSet("refreshToken", newRefreshToken, version);
+  await Promise.all([tokenWrite, refreshTokenWrite]);
 }
 
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const { config, response } = error;
+    const version = config?.authSessionVersion;
 
-    if (response?.status === 401 && config && !config._retry && !config.skipAuthRefresh) {
-      // Refresh isteğinin kendisi 401 döndüyse tekrar denemeye çalışma.
-      if (config.url?.includes("/identity/refresh-token")) {
-        console.error("Refresh token da geçersiz. Oturum kapatılıyor...");
-        clearSessionAndRedirect();
-        return Promise.reject(error);
-      }
+    if (response?.status !== 401 || version !== getAuthSessionVersion()) throw error;
 
-      config._retry = true;
-
-      try {
-        if (!refreshPromise) {
-          refreshPromise = refreshAccessToken().finally(() => {
-            refreshPromise = null;
-          });
-        }
-        const newToken = await refreshPromise;
-
-        config.headers["Authorization"] = `Bearer ${newToken}`;
-        return api(config);
-      } catch (refreshError) {
-        console.error("Token yenileme başarısız. Oturum kapatılıyor...", refreshError);
-        clearSessionAndRedirect();
-        return Promise.reject(error);
-      }
+    if (response.data?.message === REVOKED_SESSION_MESSAGE) {
+      await clearAuthSession(version);
+      throw error;
     }
 
-    return Promise.reject(error);
+    if (config._retry || config.skipAuthRefresh) throw error;
+    config._retry = true;
+
+    try {
+      const currentToken = localStorage.getItem("token");
+      if (config.headers["Authorization"] === `Bearer ${currentToken}`) {
+        if (pendingRefresh?.version !== version) {
+          const promise = refreshAccessToken(version).finally(() => {
+            if (pendingRefresh?.promise === promise) pendingRefresh = undefined;
+          });
+          pendingRefresh = { version, promise };
+        }
+        await pendingRefresh.promise;
+      }
+    } catch (refreshError) {
+      console.error("Token yenileme başarısız:", refreshError);
+      if (refreshError.response?.status !== 503) await clearAuthSession(version);
+      throw error;
+    }
+
+    if (version !== getAuthSessionVersion()) throw error;
+    return api(config);
   }
 );
 

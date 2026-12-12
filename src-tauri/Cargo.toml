@@ -1,6 +1,6 @@
 [package]
 name = "voxify"
-version = "1.4.4"
+version = "1.4.5"
 description = "voxify güvenin adresi"
 authors = ["Sezgin"]
 license = ""

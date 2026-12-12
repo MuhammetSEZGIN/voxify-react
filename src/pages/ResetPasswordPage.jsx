@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import AuthService from '../services/AuthService';
 import '../styles/auth.css';
 
 function ResetPasswordPage() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const email = searchParams.get('email') || '';
   const token = searchParams.get('token') || '';
@@ -12,7 +13,6 @@ function ResetPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [success, setSuccess] = useState(false);
 
   const linkIsValid = Boolean(email && token);
 
@@ -22,10 +22,6 @@ function ResetPasswordPage() {
 
     if (newPassword.length < 6) {
       setError('Yeni parola en az 6 karakter olmalıdır.');
-      return;
-    }
-    if (!/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
-      setError('Yeni parola en az bir küçük harf, bir büyük harf ve bir rakam içermelidir.');
       return;
     }
     if (newPassword !== confirmation) {
@@ -41,7 +37,7 @@ function ResetPasswordPage() {
         newPassword,
         newPasswordConfirmation: confirmation,
       });
-      setSuccess(true);
+      navigate('/login', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -56,15 +52,7 @@ function ResetPasswordPage() {
           <img src="/logo.png" alt="Voxify Logo" className="auth-logo__image" />
         </div>
 
-        {success ? (
-          <div className="auth-form auth-status-panel">
-            <span className="material-symbols-outlined auth-status-panel__icon">verified</span>
-            <h1 className="auth-status-panel__title">Parolan değiştirildi</h1>
-            <p className="auth-status-panel__text">
-              Güvenlik için diğer oturumların kapatıldı. Yeni parolanla giriş yapabilirsin.
-            </p>
-          </div>
-        ) : !linkIsValid ? (
+        {!linkIsValid ? (
           <div className="auth-form auth-status-panel">
             <span className="material-symbols-outlined auth-status-panel__icon auth-status-panel__icon--error">link_off</span>
             <h1 className="auth-status-panel__title">Bağlantı geçersiz</h1>

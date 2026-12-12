@@ -37,6 +37,11 @@ function LoginPage() {
 
         {/* Form */}
         <form className="auth-form" onSubmit={handleSubmit}>
+          {auth.passwordChanged && (
+            <p className="auth-status-panel__text" role="status">
+              Şifreniz değiştirildi. Yeni şifrenizle giriş yapabilirsiniz.
+            </p>
+          )}
           {/* Username */}
           <label className="auth-field">
             <p className="auth-field__label">Username</p>

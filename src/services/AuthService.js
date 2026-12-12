@@ -1,4 +1,5 @@
 import api from "./api";
+import { clearAuthSession, getAuthSessionVersion } from "../utils/authSession";
 
 
 /**
@@ -10,7 +11,7 @@ import api from "./api";
  */
 async function login(userData) {
   try {
-    const response = await api.post("/identity/login", userData);
+    const response = await api.post("/identity/login", userData, { skipAuth: true });
     const result = response.data;
     console.log("login data:", result);
 
@@ -40,7 +41,7 @@ async function login(userData) {
  */
 const register = async (userData) => {
   try {
-    const response = await api.post("/identity/register", userData);
+    const response = await api.post("/identity/register", userData, { skipAuth: true });
     const result = response.data;
 
     if (result.isSuccessfull === false) {
@@ -61,7 +62,7 @@ const register = async (userData) => {
  */
 const forgotPassword = async (email) => {
   try {
-    const response = await api.post('/identity/forgot-password', { email });
+    const response = await api.post('/identity/forgot-password', { email }, { skipAuth: true });
     return response.data?.data ?? response.data;
   } catch (error) {
     const msg = error.response?.data?.message || error.message || 'Sıfırlama bağlantısı gönderilemedi';
@@ -74,17 +75,19 @@ const forgotPassword = async (email) => {
  * geçerlidir; başarılı işlem bütün refresh-token oturumlarını sonlandırır.
  */
 const resetPassword = async ({ email, token, newPassword, newPasswordConfirmation }) => {
+  const version = getAuthSessionVersion();
   try {
     const response = await api.post('/identity/reset-password', {
       email,
       token,
       newPassword,
       newPasswordConfirmation,
-    });
+    }, { skipAuth: true });
     const result = response.data;
     if (result?.isSuccessfull === false) {
       throw new Error(result.message || 'Parola sıfırlanamadı');
     }
+    await clearAuthSession(version, { passwordChanged: true });
     return result?.data ?? result;
   } catch (error) {
     const msg = error.response?.data?.message || error.message || 'Parola sıfırlanırken bir hata oluştu';
@@ -100,7 +103,7 @@ const resetPassword = async ({ email, token, newPassword, newPasswordConfirmatio
  */
 export const refreshToken = async (userId, refreshToken) => {
   try {
-    const response = await api.post('/identity/refresh-token', { userId, refreshToken });
+    const response = await api.post('/identity/refresh-token', { userId, refreshToken }, { skipAuth: true });
     if (response.data.isSuccessfull) {
       return response.data.data;
     }

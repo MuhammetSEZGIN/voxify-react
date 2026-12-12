@@ -24,6 +24,10 @@ function RegisterPage() {
     event.preventDefault();
     setError(null);
 
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters long");
+      return;
+    }
     if (password !== confirmPassword) {
       setError("Passwords do not match");
       return;
@@ -97,7 +101,8 @@ function RegisterPage() {
               <input
                 className="auth-field__input auth-field__input--register"
                 type={showPassword ? "text" : "password"}
-                placeholder="Create a password"
+                placeholder="At least 6 characters"
+                minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -122,6 +127,7 @@ function RegisterPage() {
                 className={`auth-field__input auth-field__input--register ${passwordMismatch ? 'auth-field__input--error' : ''}`}
                 type={showConfirmPassword ? "text" : "password"}
                 placeholder="Confirm your password"
+                minLength={6}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required

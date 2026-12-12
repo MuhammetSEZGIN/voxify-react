@@ -25,7 +25,6 @@ function AccountSettings({ user, onClose, onProfileUpdated, initialTab = 'profil
   const [showPasswords, setShowPasswords] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [passwordError, setPasswordError] = useState(null);
-  const [passwordSuccess, setPasswordSuccess] = useState(null);
 
   // E-posta doğrulama sekmesi
   const [email, setEmail] = useState(user?.email || '');
@@ -129,22 +128,9 @@ function AccountSettings({ user, onClose, onProfileUpdated, initialTab = 'profil
   const handleChangePassword = async (e) => {
     e.preventDefault();
     setPasswordError(null);
-    setPasswordSuccess(null);
 
     if (newPassword.length < 6) {
       setPasswordError('Yeni şifre en az 6 karakter olmalıdır');
-      return;
-    }
-    if (!/[a-z]/.test(newPassword)) {
-      setPasswordError('Yeni şifre en az bir küçük harf içermelidir');
-      return;
-    }
-    if (!/[A-Z]/.test(newPassword)) {
-      setPasswordError('Yeni şifre en az bir büyük harf içermelidir');
-      return;
-    }
-    if (!/\d/.test(newPassword)) {
-      setPasswordError('Yeni şifre en az bir rakam içermelidir');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -155,10 +141,6 @@ function AccountSettings({ user, onClose, onProfileUpdated, initialTab = 'profil
     setPasswordSaving(true);
     try {
       await UserService.changePassword(currentPassword, newPassword);
-      setPasswordSuccess('Şifreniz başarıyla değiştirildi');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
     } catch (err) {
       setPasswordError(err.message);
     } finally {
@@ -398,7 +380,7 @@ function AccountSettings({ user, onClose, onProfileUpdated, initialTab = 'profil
                     required
                   />
                   <p className="account-settings__field-hint">
-                    En az 6 karakter; bir küçük harf, bir büyük harf ve bir rakam kullanın.
+                    En az 6 karakter kullanın.
                   </p>
                 </div>
                 <div className="clan-settings__field">
@@ -424,7 +406,6 @@ function AccountSettings({ user, onClose, onProfileUpdated, initialTab = 'profil
                 </label>
 
                 {passwordError && <p className="account-settings__error">{passwordError}</p>}
-                {passwordSuccess && <p className="account-settings__success">{passwordSuccess}</p>}
 
                 <button className="clan-settings__save-btn" type="submit" disabled={passwordSaving}>
                   {passwordSaving ? 'Değiştiriliyor...' : 'Şifreyi Değiştir'}
