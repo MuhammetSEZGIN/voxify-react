@@ -6,13 +6,11 @@ import '../styles/landing.css';
 
 const DOWNLOAD_URL = import.meta.env.VITE_VERSION_LINK?.trim();
 
-const tickerItems = [
-  ['graphic_eq', 'Canlı ses kanalları'],
-  ['screen_share', 'Ekran paylaşımı'],
-  ['forum', 'Anlık mesajlaşma'],
-  ['person_chat', 'Arkadaşlarla özel sohbet'],
-  ['groups', 'Klan toplulukları'],
-  ['notifications_active', 'Akıllı bildirimler'],
+const featureLinks = [
+  { target: 'voice', label: 'Sesli sohbet', path: 'M2 10v4 M6 6v12 M10 2v20 M14 8v8 M18 5v14 M22 10v4' },
+  { target: 'screen', label: 'Ekran paylaşımı', path: 'M4 4h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V6q0-2 2-2Z M8 21h8 M12 17v4 M12 14V7 M9 10l3-3 3 3' },
+  { target: 'messages', label: 'Mesajlaşma', path: 'M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-6 4v-5a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z M8 9h8 M8 13h5' },
+  { target: 'control', label: 'Klan yönetimi', path: 'M13 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1 M17 5a3.5 3.5 0 0 1 0 7 M18 15q4 1 4 5' },
 ];
 
 const featureCards = [
@@ -442,17 +440,18 @@ function LandingPage({ isAuthenticated = false }) {
           </a>
         </section>
 
-        <section className="landing-ticker" aria-label="Voxify özellikleri" data-animation-zone>
-          <div className="landing-ticker__track">
-            {[...tickerItems, ...tickerItems].map(([icon, label], index) => (
-              <span key={`${label}-${index}`} aria-hidden={index >= tickerItems.length}>
-                <i className="material-symbols-outlined" aria-hidden="true">{icon}</i>
+        <nav className="landing-shortcuts" aria-label="Voxify özellikleri">
+          <div className="landing-shell">
+            {featureLinks.map(({ target, label, path }) => (
+              <a key={target} href={`#feature-${target}`}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={path} />
+                </svg>
                 {label}
-                <b />
-              </span>
+              </a>
             ))}
           </div>
-        </section>
+        </nav>
 
         <section id="features" className="landing-section landing-features" data-animation-zone>
           <div className="landing-shell">
@@ -468,6 +467,7 @@ function LandingPage({ isAuthenticated = false }) {
               {featureCards.map((feature, index) => (
                 <article
                   key={feature.title}
+                  id={`feature-${feature.visual}`}
                   className={feature.className}
                   data-reveal
                   style={{ '--reveal-delay': `${index * 80}ms` }}
