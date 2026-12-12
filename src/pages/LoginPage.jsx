@@ -36,7 +36,11 @@ function LoginPage() {
 
         <div className="auth-header">
           <h1 id="login-title" className="auth-header__title">Tekrar hoş geldin</h1>
-          <p className="auth-header__subtitle">Topluluğuna kaldığın yerden devam et.</p>
+          <p className="auth-header__subtitle" role="status">
+            {auth.passwordChanged
+              ? "Parolan değiştirildi. Yeni parolanla giriş yapabilirsin."
+              : "Topluluğuna kaldığın yerden devam et."}
+          </p>
         </div>
 
         <form className="auth-form" onSubmit={handleSubmit} aria-labelledby="login-title">

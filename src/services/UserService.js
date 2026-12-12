@@ -1,4 +1,5 @@
 import api from "./api";
+import { clearAuthSession, getAuthSessionVersion } from "../utils/authStorage";
 import {
   getMemberAvatarUrl,
   getMemberBio,
@@ -89,12 +90,15 @@ function normalizeProfile(profile) {
  * @returns {Promise<Object>}
  */
 async function changePassword(currentPassword, newPassword) {
+  const version = getAuthSessionVersion();
   try {
     const response = await api.post("/identity/user/change-password", {
       currentPassword,
       newPassword,
     });
-    return unwrap(response.data, "Şifre değiştirilemedi");
+    const result = unwrap(response.data, "Şifre değiştirilemedi");
+    clearAuthSession(version, { passwordChanged: true });
+    return result;
   } catch (error) {
     throw new Error(describeError(error, 'Şifre değiştirilirken bir hata oluştu'));
   }

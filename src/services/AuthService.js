@@ -1,4 +1,5 @@
 import api from "./api";
+import { clearAuthSession, getAuthSessionVersion } from "../utils/authStorage";
 
 
 /**
@@ -73,17 +74,19 @@ const forgotPassword = async (email) => {
  * geçerlidir; başarılı işlem bütün refresh-token oturumlarını sonlandırır.
  */
 const resetPassword = async ({ email, token, newPassword, newPasswordConfirmation }) => {
+  const version = getAuthSessionVersion();
   try {
     const response = await api.post('/identity/reset-password', {
       email,
       token,
       newPassword,
       newPasswordConfirmation,
-    });
+    }, { skipAuth: true });
     const result = response.data;
     if (result?.isSuccessfull === false) {
       throw new Error(result.message || 'Parola sıfırlanamadı');
     }
+    clearAuthSession(version, { passwordChanged: true });
     return result?.data ?? result;
   } catch (error) {
     const msg = error.response?.data?.message || error.message || 'Parola sıfırlanırken bir hata oluştu';

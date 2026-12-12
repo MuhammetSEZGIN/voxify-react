@@ -1,5 +1,7 @@
 const AUTH_KEYS = ['token', 'refreshToken', 'user']
 const memoryFallback = new Map()
+const sessionEvents = new EventTarget()
+let sessionVersion = 0
 
 function getSessionStorage() {
   try {
@@ -37,8 +39,20 @@ export function removeAuthItem(key) {
   }
 }
 
-export function clearAuthSession() {
+export function getAuthSessionVersion() {
+  return sessionVersion
+}
+
+export function onAuthSessionCleared(listener) {
+  sessionEvents.addEventListener('cleared', listener)
+  return () => sessionEvents.removeEventListener('cleared', listener)
+}
+
+export function clearAuthSession(version = sessionVersion, { passwordChanged = false } = {}) {
+  if (version !== sessionVersion) return
+  sessionVersion += 1
   for (const key of AUTH_KEYS) removeAuthItem(key)
+  sessionEvents.dispatchEvent(new CustomEvent('cleared', { detail: { passwordChanged } }))
 }
 
 // Eski masaüstü/web sürümleri tokenları kalıcı localStorage'a yazıyordu.
